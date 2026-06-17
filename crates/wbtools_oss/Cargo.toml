@@ -22,7 +22,9 @@ rayon = "1"
 rand = "0.10.0"
 wide = "1.2.0"
 chrono = { version = "0.4", default-features = true }
-image = "0.25"
+# Only the GIF encoder is used (sky_visibility / terrain_window tools). Default
+# features pull AVIF (rav1e) + JPEG-XL + rayon, which bloat builds and break WASI.
+image = { version = "0.25", default-features = false, features = ["gif"] }
 kdtree = "0.8.0"
 evalexpr = "13.1.0"
 nalgebra = "0.34.1"
