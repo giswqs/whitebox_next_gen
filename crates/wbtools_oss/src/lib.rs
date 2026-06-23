@@ -267,6 +267,7 @@ pub fn register_default_tools(registry: &mut ToolRegistry) {
     registry.register(Box::new(tools::RasterGreaterThanTool));
     registry.register(Box::new(tools::RasterGreaterThanOrEqualToTool));
     registry.register(Box::new(tools::RasterIncrementTool));
+    registry.register(Box::new(tools::AssignProjectionRasterTool));
     registry.register(Box::new(tools::RasterIntegerDivisionTool));
     registry.register(Box::new(tools::RasterIsNodataTool));
     registry.register(Box::new(tools::RasterLessThanTool));
@@ -402,6 +403,7 @@ pub fn register_default_tools(registry: &mut ToolRegistry) {
     registry.register(Box::new(tools::FieldCalculatorTool));
     registry.register(Box::new(tools::AddGeometryAttributesTool));
     registry.register(Box::new(tools::ReprojectVectorTool));
+    registry.register(Box::new(tools::AssignProjectionVectorTool));
     registry.register(Box::new(tools::SimplifyFeaturesTool));
     
     // Geostatistics/Kriging Tools (legacy variogram tools)
@@ -447,6 +449,7 @@ pub fn register_default_tools(registry: &mut ToolRegistry) {
     registry.register(Box::new(tools::ModifiedShepardInterpolationTool));
     registry.register(Box::new(tools::RadialBasisFunctionInterpolationTool));
     registry.register(Box::new(tools::TinInterpolationTool));
+    registry.register(Box::new(tools::AssignProjectionLidarTool));
     registry.register(Box::new(tools::LidarNearestNeighbourGriddingTool));
     registry.register(Box::new(tools::LidarIdwInterpolationTool));
     registry.register(Box::new(tools::LidarTinGriddingTool));

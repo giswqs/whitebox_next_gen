@@ -376,6 +376,7 @@ pub use raster::RasterFloorTool;
 pub use raster::RasterGreaterThanTool;
 pub use raster::RasterGreaterThanOrEqualToTool;
 pub use raster::RasterIncrementTool;
+pub use raster::AssignProjectionRasterTool;
 pub use raster::RasterIntegerDivisionTool;
 pub use raster::RasterIsNodataTool;
 pub use raster::RasterLessThanTool;
@@ -441,6 +442,7 @@ pub use raster::TwoSampleKsTestTool;
 pub use raster::WilcoxonSignedRankTestTool;
 pub use raster::ZScoresTool;
 pub use raster::RescaleValueRangeTool;
+pub use lidar_processing::AssignProjectionLidarTool;
 pub use lidar_processing::LidarNearestNeighbourGriddingTool;
 pub use lidar_processing::LidarIdwInterpolationTool;
 pub use lidar_processing::LidarTinGriddingTool;
@@ -571,6 +573,7 @@ pub use gis::NearTool;
 pub use gis::FieldCalculatorTool;
 pub use gis::AddGeometryAttributesTool;
 pub use gis::ReprojectVectorTool;
+pub use gis::AssignProjectionVectorTool;
 
 // Geostatistics/Kriging Tools
 // Note: Kriging tools are now in gis::spatial_stats_phase_b (OrdinaryKriging, LocalOrdinaryKriging, SimpleKriging, UniversalKriging, SpaceTimeKriging)
