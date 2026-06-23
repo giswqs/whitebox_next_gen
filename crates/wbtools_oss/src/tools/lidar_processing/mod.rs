@@ -49,6 +49,7 @@ use wbtopology::{delaunay_triangulation, delaunay_triangulation_fast, Coord as T
 
 use crate::memory_store;
 
+pub struct AssignProjectionLidarTool;
 pub struct LidarNearestNeighbourGriddingTool;
 pub struct LidarIdwInterpolationTool;
 pub struct LidarTinGriddingTool;
@@ -122,6 +123,62 @@ fn param_schema_map(entries: &[(&str, ToolParamSchema)]) -> BTreeMap<String, Too
     map
 }
 
+impl Tool for AssignProjectionLidarTool {
+    fn metadata(&self) -> ToolMetadata {
+        ToolMetadata {
+            id: "assign_projection_lidar",
+            display_name: "Assign Projection Lidar",
+            summary: "Stamps a coordinate reference system (EPSG code) onto a LiDAR point cloud without transforming any point coordinates. Use this when a LAS/LAZ file's CRS is missing or wrong but the points are already in the target projection. To transform point coordinates between projections, use Reproject Lidar instead.",
+            category: ToolCategory::Lidar,
+            license_tier: LicenseTier::Open,
+            params: vec![
+                ToolParamSpec {
+                    name: "input",
+                    description: "Input LiDAR file path.",
+                    required: true,
+                },
+                ToolParamSpec {
+                    name: "epsg",
+                    description: "EPSG code to assign as the point cloud's CRS.",
+                    required: true,
+                },
+                ToolParamSpec {
+                    name: "output",
+                    description: "Optional output LiDAR file path. If omitted, the result is stored in memory.",
+                    required: false,
+                },
+            ],
+        }
+    }
+
+    fn validate(&self, args: &ToolArgs) -> Result<(), ToolError> {
+        let _ = parse_required_lidar_path_alias(args, &["input", "input_lidar"], "input")?;
+        let epsg = args
+            .get("epsg")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| ToolError::Validation("parameter 'epsg' is required".to_string()))?;
+        if epsg == 0 {
+            return Err(ToolError::Validation("epsg must be > 0".to_string()));
+        }
+        let _ = parse_optional_lidar_output_path(args)?;
+        Ok(())
+    }
+
+    fn run(&self, args: &ToolArgs, _ctx: &ToolContext) -> Result<ToolRunResult, ToolError> {
+        let input_path = parse_required_lidar_path_alias(args, &["input", "input_lidar"], "input")?;
+        let epsg = args
+            .get("epsg")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| ToolError::Validation("parameter 'epsg' is required".to_string()))? as u32;
+        let output_path = parse_optional_lidar_output_path(args)?;
+
+        let mut cloud = load_lidar_cloud(Path::new(&input_path), "input")?;
+        cloud.assign_crs_epsg(epsg);
+        let path = store_or_write_lidar_output(&cloud, output_path, "assign_projection")?;
+        Ok(build_lidar_result(path))
+    }
+}
+
 pub fn lidar_tool_param_schemas(tool_id: &str) -> Option<BTreeMap<String, ToolParamSchema>> {
     match tool_id {
         "ascii_to_las" => Some(param_schema_map(&[
@@ -138,6 +195,14 @@ pub fn lidar_tool_param_schemas(tool_id: &str) -> Option<BTreeMap<String, ToolPa
             (
                 "output",
                 ToolParamSchema::output(wbcore::ToolDatasetSchema::Table),
+            ),
+        ])),
+        "assign_projection_lidar" => Some(param_schema_map(&[
+            ("input", ToolParamSchema::input(wbcore::ToolDatasetSchema::Lidar)),
+            ("epsg", ToolParamSchema::scalar_integer()),
+            (
+                "output",
+                ToolParamSchema::output(wbcore::ToolDatasetSchema::Lidar),
             ),
         ])),
         "las_to_shapefile" => Some(param_schema_map(&[

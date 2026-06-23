@@ -564,6 +564,104 @@ impl Tool for RasterIsNodataTool {
     }
 }
 
+/// Stamps an EPSG CRS onto a raster without resampling or transforming cells.
+pub struct AssignProjectionRasterTool;
+
+impl Tool for AssignProjectionRasterTool {
+    fn metadata(&self) -> ToolMetadata {
+        ToolMetadata {
+            id: "assign_projection_raster",
+            display_name: "Assign Projection Raster",
+            summary: "Stamps a coordinate reference system (EPSG code) onto a raster without resampling or moving any cells. Use this when a raster's CRS is missing or wrong but the cells are already in the target projection. To transform cell values between projections, use Reproject Raster instead.",
+            category: ToolCategory::Raster,
+            license_tier: LicenseTier::Open,
+            params: vec![
+                ToolParamSpec {
+                    name: "input",
+                    description: "Input raster file path.",
+                    required: true,
+                },
+                ToolParamSpec {
+                    name: "epsg",
+                    description: "EPSG code to assign as the raster's CRS.",
+                    required: true,
+                },
+                ToolParamSpec {
+                    name: "output",
+                    description: "Optional output raster file path. If omitted, the result is stored in memory.",
+                    required: false,
+                },
+            ],
+        }
+    }
+
+    fn manifest(&self) -> ToolManifest {
+        let mut defaults = ToolArgs::new();
+        defaults.insert("input".to_string(), json!("input.tif"));
+        defaults.insert("epsg".to_string(), json!(4326));
+        let mut example_args = defaults.clone();
+        example_args.insert("output".to_string(), json!("assigned.tif"));
+
+        ToolManifest {
+            id: "assign_projection_raster".to_string(),
+            display_name: "Assign Projection Raster".to_string(),
+            summary: "Stamps an EPSG CRS onto a raster without resampling, fixing missing or incorrect projection metadata.".to_string(),
+            category: ToolCategory::Raster,
+            license_tier: LicenseTier::Open,
+            params: vec![
+                ToolParamDescriptor { name: "input".to_string(), description: "Input raster file path.".to_string(), required: true },
+                ToolParamDescriptor { name: "epsg".to_string(), description: "EPSG code to assign as the raster's CRS.".to_string(), required: true },
+                ToolParamDescriptor { name: "output".to_string(), description: "Optional output raster file path.".to_string(), required: false },
+            ],
+            defaults,
+            examples: vec![ToolExample {
+                name: "assign_projection_raster_basic".to_string(),
+                description: "Assigns EPSG:4326 to a raster without resampling.".to_string(),
+                args: example_args,
+            }],
+            tags: vec!["raster".to_string(), "projection".to_string(), "crs".to_string()],
+            stability: ToolStability::Stable,
+        }
+    }
+
+    fn validate(&self, args: &ToolArgs) -> Result<(), ToolError> {
+        let _ = parse_input(args)?;
+        let epsg = args
+            .get("epsg")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| ToolError::Validation("parameter 'epsg' is required".to_string()))?;
+        if epsg == 0 {
+            return Err(ToolError::Validation("epsg must be > 0".to_string()));
+        }
+        let _ = parse_optional_output(args)?;
+        Ok(())
+    }
+
+    fn run(&self, args: &ToolArgs, ctx: &ToolContext) -> Result<ToolRunResult, ToolError> {
+        let input_path = parse_input(args)?;
+        let epsg = args
+            .get("epsg")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| ToolError::Validation("parameter 'epsg' is required".to_string()))? as u32;
+        let output_path = parse_optional_output(args)?;
+
+        let mut raster = (*load_input_raster(input_path)?).clone();
+        raster.assign_crs_epsg(epsg);
+        ctx.progress.progress(0.9);
+
+        let output_locator = write_or_store_output(raster, output_path)?;
+        ctx.progress.progress(1.0);
+
+        let mut outputs = BTreeMap::new();
+        outputs.insert("path".to_string(), json!(output_locator.clone()));
+        outputs.insert(
+            "output".to_string(),
+            json!({"__wbw_type__": "raster", "path": output_locator, "active_band": 0}),
+        );
+        Ok(ToolRunResult { outputs })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

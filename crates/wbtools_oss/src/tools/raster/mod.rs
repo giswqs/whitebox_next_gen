@@ -28,6 +28,11 @@ pub fn raster_tool_param_schemas(tool_id: &str) -> Option<BTreeMap<String, ToolP
                         ("value", ToolParamSchema::scalar_float()),
                         ("output", ToolParamSchema::output_raster()),
                 ])),
+                "assign_projection_raster" => Some(param_schema_map(&[
+                        ("input", ToolParamSchema::input_raster()),
+                        ("epsg", ToolParamSchema::scalar_integer()),
+                        ("output", ToolParamSchema::output_raster()),
+                ])),
                 "add" | "atan2" | "bool_and" | "bool_or" | "bool_xor" | "divide"
                 | "equal_to" | "greater_than" | "greater_than_or_equal_to" | "integer_division"
                 | "less_than" | "less_than_or_equal_to" | "modulo" | "multiply" | "not_equal_to"
@@ -338,6 +343,7 @@ pub use raster_stats::RasterCalculatorTool;
 pub use raster_stats::PrincipalComponentAnalysisTool;
 pub use raster_stats::InversePcaTool;
 pub use raster_unary_math::{
+	AssignProjectionRasterTool,
 	RasterAbsTool,
         RasterArccosTool,
         RasterArcoshTool,

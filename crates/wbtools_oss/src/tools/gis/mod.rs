@@ -214,6 +214,7 @@ pub struct VectorHexBinningTool;
 
 // ── Tier-1 new vector tools ──────────────────────────────────────────────────
 pub struct ReprojectVectorTool;
+pub struct AssignProjectionVectorTool;
 pub struct AddGeometryAttributesTool;
 pub struct RepresentativePointVectorTool;
 pub struct SimplifyFeaturesTool;
@@ -295,6 +296,11 @@ pub fn gis_tool_param_schemas(tool_id: &str) -> Option<BTreeMap<String, ToolPara
             ),
         ])),
         "reproject_vector" => Some(param_schema_map(&[
+            ("input", ToolParamSchema::input_vector_any()),
+            ("epsg", ToolParamSchema::scalar_integer()),
+            ("output", ToolParamSchema::output_vector_any()),
+        ])),
+        "assign_projection_vector" => Some(param_schema_map(&[
             ("input", ToolParamSchema::input_vector_any()),
             ("epsg", ToolParamSchema::scalar_integer()),
             ("output", ToolParamSchema::output_vector_any()),
@@ -23888,6 +23894,80 @@ Applications: (1) Multi-source integration—combining datasets in different CRS
             ToolError::Execution(format!("failed reprojecting vector layer to EPSG:{}: {}", epsg, e))
         })?;
         let output_locator = write_vector_output(&output, output_path.trim())?;
+        Ok(build_vector_result(output_locator))
+    }
+}
+
+impl Tool for AssignProjectionVectorTool {
+    fn metadata(&self) -> ToolMetadata {
+        ToolMetadata {
+            id: "assign_projection_vector",
+            display_name: "Assign Projection Vector",
+            summary: r#"Stamps a coordinate reference system (EPSG code) onto a vector layer without transforming any coordinates. Use this to label data whose CRS is missing or incorrectly recorded; the geometry values are left untouched and only the layer's CRS metadata is set.
+
+This differs from Reproject Vector, which transforms coordinates from one CRS to another. Assign the projection when the coordinates are already in the target CRS but the file does not declare it (or declares the wrong one)."#,
+            category: ToolCategory::Vector,
+            license_tier: LicenseTier::Open,
+            params: vec![
+                ToolParamSpec { name: "input", description: "Input vector layer.", required: true },
+                ToolParamSpec { name: "epsg", description: "EPSG code to assign as the layer's CRS.", required: true },
+                ToolParamSpec { name: "output", description: "Output vector path.", required: true },
+            ],
+        }
+    }
+
+    fn manifest(&self) -> ToolManifest {
+        let mut defaults = ToolArgs::new();
+        defaults.insert("input".to_string(), json!("input.shp"));
+        defaults.insert("epsg".to_string(), json!(4326));
+        let mut example_args = defaults.clone();
+        example_args.insert("output".to_string(), json!("assigned.shp"));
+
+        ToolManifest {
+            id: "assign_projection_vector".to_string(),
+            display_name: "Assign Projection Vector".to_string(),
+            summary: r#"Stamps an EPSG CRS onto a vector layer without transforming coordinates, fixing missing or incorrect projection metadata."#.to_string(),
+            category: ToolCategory::Vector,
+            license_tier: LicenseTier::Open,
+            params: vec![
+                ToolParamDescriptor { name: "input".to_string(), description: "Input vector layer.".to_string(), required: true },
+                ToolParamDescriptor { name: "epsg".to_string(), description: "EPSG code to assign as the layer's CRS.".to_string(), required: true },
+                ToolParamDescriptor { name: "output".to_string(), description: "Output vector path.".to_string(), required: true },
+            ],
+            defaults,
+            examples: vec![ToolExample {
+                name: "assign_projection_vector_basic".to_string(),
+                description: "Assigns EPSG:4326 to a vector layer without moving coordinates.".to_string(),
+                args: example_args,
+            }],
+            tags: vec!["vector".to_string(), "projection".to_string(), "crs".to_string()],
+            stability: ToolStability::Stable,
+        }
+    }
+
+    fn validate(&self, args: &ToolArgs) -> Result<(), ToolError> {
+        let _ = load_vector_arg(args, "input")?;
+        let epsg = args
+            .get("epsg")
+            .and_then(|v| v.as_u64())
+            .ok_or_else(|| ToolError::Validation("parameter 'epsg' is required".to_string()))?;
+        if epsg == 0 {
+            return Err(ToolError::Validation("epsg must be > 0".to_string()));
+        }
+        let _ = parse_vector_path_arg(args, "output")?;
+        Ok(())
+    }
+
+    fn run(&self, args: &ToolArgs, _ctx: &ToolContext) -> Result<ToolRunResult, ToolError> {
+        let mut input = load_vector_arg(args, "input")?;
+        let epsg = args
+            .get("epsg")
+            .and_then(|v| v.as_u64())
+            .ok_or_else(|| ToolError::Validation("parameter 'epsg' is required".to_string()))? as u32;
+        let output_path = parse_vector_path_arg(args, "output")?;
+
+        input.set_crs_epsg(Some(epsg));
+        let output_locator = write_vector_output(&input, output_path.trim())?;
         Ok(build_vector_result(output_locator))
     }
 }
